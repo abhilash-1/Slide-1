@@ -26,4 +26,4 @@ jobs:
         with:
           context: .
           push: true
-          tags: YOUR_DOCKERHUB_USERNAME/slide-python-app:latest
+          tags: abhilashreddy1/slide-python-app:latest
