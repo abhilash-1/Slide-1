@@ -3,53 +3,59 @@ name: Deploy Python App to Azure
 
 on:
   workflow_dispatch:
-    inputs:
-      image_tag:
-        description: Docker image tag to deploy
-        required: true
-        default: latest
-        type: string
 
 jobs:
   deploy:
     runs-on: self-hosted
 
     steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # Authenticate with Azure
       - name: Azure Login
         uses: azure/login@v3
         with:
           creds: ${{ secrets.SECRET_CREDENTIALS }}
 
+      # Verify Azure authentication
+      - name: Verify Azure Login
+        run: |
+          az account show --output table
+
+      # Configure App Service to use Docker Hub image
       - name: Deploy Container to App Service
-        uses: azure/cli@v2
         env:
           WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
           RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-        with:
-          azcliversion: latest
-          inlineScript: |
-            set -e
+        run: |
+          set -e
 
-            IMAGE="abhilashreddy1/slide-python-app:latest"
+          IMAGE="abhilashreddy1/slide-python-app:latest"
 
-            echo "Deploying image: $IMAGE"
+          echo "Deploying image: $IMAGE"
 
-            az webapp config container set \
-              --name "$WEBAPP_NAME" \
-              --resource-group "$RESOURCE_GROUP" \
-              --container-image-name "$IMAGE"
+          az webapp config container set \
+            --name "$WEBAPP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --container-image-name "$IMAGE"
 
-            echo "Configuring application port..."
+          echo "Configuring application port..."
 
-            az webapp config appsettings set \
-              --name "$WEBAPP_NAME" \
-              --resource-group "$RESOURCE_GROUP" \
-              --settings WEBSITES_PORT=8000
+          az webapp config appsettings set \
+            --name "$WEBAPP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --settings WEBSITES_PORT=8000
 
-            echo "Restarting Web App..."
+          echo "Restarting App Service..."
 
-            az webapp restart \
-              --name "$WEBAPP_NAME" \
-              --resource-group "$RESOURCE_GROUP"
+          az webapp restart \
+            --name "$WEBAPP_NAME" \
+            --resource-group "$RESOURCE_GROUP"
 
-            echo "Deployment commands completed."
+          echo "Deployment commands completed successfully!"
+
+      # Logout from Azure
+      - name: Azure Logout
+        if: always()
+        run: az logout
