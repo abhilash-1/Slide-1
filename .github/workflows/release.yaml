@@ -1,0 +1,55 @@
+
+name: Deploy Python App to Azure
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Docker image tag to deploy
+        required: true
+        default: latest
+        type: string
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+
+    steps:
+      - name: Azure Login
+        uses: azure/login@v3
+        with:
+          creds: ${{ secrets.SECRET_CREDENTIALS }}
+
+      - name: Deploy Container to App Service
+        uses: azure/cli@v2
+        env:
+          WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+        with:
+          azcliversion: latest
+          inlineScript: |
+            set -e
+
+            IMAGE="abhilashreddy1/slide-python-app:latest"
+
+            echo "Deploying image: $IMAGE"
+
+            az webapp config container set \
+              --name "$WEBAPP_NAME" \
+              --resource-group "$RESOURCE_GROUP" \
+              --container-image-name "$IMAGE"
+
+            echo "Configuring application port..."
+
+            az webapp config appsettings set \
+              --name "$WEBAPP_NAME" \
+              --resource-group "$RESOURCE_GROUP" \
+              --settings WEBSITES_PORT=8000
+
+            echo "Restarting Web App..."
+
+            az webapp restart \
+              --name "$WEBAPP_NAME" \
+              --resource-group "$RESOURCE_GROUP"
+
+            echo "Deployment commands completed."
