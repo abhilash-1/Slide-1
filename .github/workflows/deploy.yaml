@@ -1,61 +1,56 @@
 
-name: Deploy Python App to Azure
+name: Build and Validate Python App
 
 on:
   workflow_dispatch:
 
 jobs:
-  deploy:
+  build:
     runs-on: self-hosted
 
     steps:
+      # 1. Checkout source code
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # Authenticate with Azure
-      - name: Azure Login
-        uses: azure/login@v3
+      # 2. Set up Python
+      - name: Set Up Python
+        uses: actions/setup-python@v5
         with:
-          creds: ${{ secrets.SECRET_CREDENTIALS }}
+          python-version: '3.13'
 
-      # Verify Azure authentication
-      - name: Verify Azure Login
+      # 3. Install dependencies
+      - name: Install Dependencies
         run: |
-          az account show --output table
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
-      # Configure App Service to use Docker Hub image
-      - name: Deploy Container to App Service
-        env:
-          WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
-          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      # 4. Validate Python application
+      - name: Validate Python Code
         run: |
-          set -e
+          python -m compileall -q app.py
+          pip check
 
-          IMAGE="abhilashreddy1/slide-python-app:latest"
+      # 5. Build Docker Image
+      - name: Build Docker Image
+        run: |
+          docker build -t abhilashreddy1/slide-python-app:latest .
+          docker tag abhilashreddy1/slide-python-app:latest abhilashreddy1/slide-python-app:${{ github.sha }}
 
-          echo "Deploying image: $IMAGE"
+      # 6. Login to Docker Hub
+      - name: Docker Hub Login
+        run: |
+          echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login \
+            -u "${{ secrets.DOCKERHUB_USERNAME }}" \
+            --password-stdin
 
-          az webapp config container set \
-            --name "$WEBAPP_NAME" \
-            --resource-group "$RESOURCE_GROUP" \
-            --container-image-name "$IMAGE"
+      # 7. Push Docker Image
+      - name: Push Docker Image
+        run: |
+          docker push abhilashreddy1/slide-python-app:latest
+          docker push abhilashreddy1/slide-python-app:${{ github.sha }}
 
-          echo "Configuring application port..."
-
-          az webapp config appsettings set \
-            --name "$WEBAPP_NAME" \
-            --resource-group "$RESOURCE_GROUP" \
-            --settings WEBSITES_PORT=8000
-
-          echo "Restarting App Service..."
-
-          az webapp restart \
-            --name "$WEBAPP_NAME" \
-            --resource-group "$RESOURCE_GROUP"
-
-          echo "Deployment commands completed successfully!"
-
-      # Logout from Azure
-      - name: Azure Logout
+      # 8. Logout from Docker Hub
+      - name: Docker Hub Logout
         if: always()
-        run: az logout
+        run: docker logout
