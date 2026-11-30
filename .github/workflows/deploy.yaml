@@ -2,6 +2,7 @@
 name: Python Docker Build and Push
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
