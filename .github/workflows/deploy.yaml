@@ -32,11 +32,14 @@ jobs:
           pip check
 
       # 5. Build Docker Image
+            # 5. Build Docker Image for Azure App Service (AMD64)
       - name: Build Docker Image
         run: |
-          docker build -t abhilashreddy1/slide-python-app:latest .
-          docker tag abhilashreddy1/slide-python-app:latest abhilashreddy1/slide-python-app:${{ github.sha }}
+          docker build --no-cache --platform linux/amd64 \
+            -t abhilashreddy1/slide-python-app:latest .
 
+          docker tag abhilashreddy1/slide-python-app:latest \
+            abhilashreddy1/slide-python-app:${{ github.sha }}
       # 6. Login to Docker Hub
       - name: Docker Hub Login
         run: |
