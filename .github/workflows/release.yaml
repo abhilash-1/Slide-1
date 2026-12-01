@@ -1,61 +1,41 @@
 
-name: Deploy Python App to Azure
+name: Deploy Python App to Azure VM
 
 on:
   workflow_dispatch:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
 
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      # Authenticate with Azure
-      - name: Azure Login
-        uses: azure/login@v3
-        with:
-          creds: ${{ secrets.SECRET_CREDENTIALS }}
-
-      # Verify Azure authentication
-      - name: Verify Azure Login
+      - name: Login to Docker Hub
         run: |
-          az account show --output table
+          echo "${{ secrets.DOCKERHUB_TOKEN }}" | \
+          docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
 
-      # Configure App Service to use Docker Hub image
-      - name: Deploy Container to App Service
-        env:
-          WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
-          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      - name: Pull Latest Application Image
         run: |
-          set -e
+          docker pull abhilashreddy1/slide-python-app:latest
 
-          IMAGE="abhilashreddy1/slide-python-app:latest"
+      - name: Stop Existing Container
+        run: |
+          docker stop slide-python-app || true
+          docker rm slide-python-app || true
 
-          echo "Deploying image: $IMAGE"
+      - name: Deploy Application Container
+        run: |
+          docker run -d \
+            --name slide-python-app \
+            --restart unless-stopped \
+            -p 8000:8000 \
+            abhilashreddy1/slide-python-app:latest
 
-          az webapp config container set \
-            --name "$WEBAPP_NAME" \
-            --resource-group "$RESOURCE_GROUP" \
-            --container-image-name "$IMAGE"
+      - name: Verify Deployment
+        run: |
+          docker ps
+          docker logs --tail 50 slide-python-app
 
-          echo "Configuring application port..."
-
-          az webapp config appsettings set \
-            --name "$WEBAPP_NAME" \
-            --resource-group "$RESOURCE_GROUP" \
-            --settings WEBSITES_PORT=8000
-
-          echo "Restarting App Service..."
-
-          az webapp restart \
-            --name "$WEBAPP_NAME" \
-            --resource-group "$RESOURCE_GROUP"
-
-          echo "Deployment commands completed successfully!"
-
-      # Logout from Azure
-      - name: Azure Logout
+      - name: Docker Hub Logout
         if: always()
-        run: az logout
+        run: docker logout
