@@ -5,7 +5,7 @@ on:
 
 jobs:
   queue-test:
-    runs-on: [self-hosted, ephemeral-test]
+    runs-on: [self-hosted, Linux, ARM64]
 
     steps:
       - name: Simulate a long-running job
