@@ -12,5 +12,5 @@ jobs:
         run: |
           echo "Autoscaler test started"
           echo "Runner: $RUNNER_NAME"
-          sleep 120
+          sleep 20
           echo "Autoscaler test completed"
